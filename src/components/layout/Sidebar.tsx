@@ -24,13 +24,12 @@ import {
   ChevronRight,
   LogOut,
   UserSquare2,
+  MonitorSmartphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/store/workspace";
 import { useState } from "react";
-import { signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
-import { stopRepos } from "@/repositories";
+import { logout } from "@/lib/session";
 import { usePermissions } from "@/hooks/usePermissions";
 import type { ModuleKey } from "@/types";
 import type { LucideIcon } from "lucide-react";
@@ -110,7 +109,10 @@ const groups: NavGroup[] = [
   {
     title: "System",
     module: "owner",
-    items: [{ path: "/settings", label: "Settings", icon: Settings, key: "8" }],
+    items: [
+      { path: "/settings", label: "Settings", icon: Settings, key: "8" },
+      { path: "/logins", label: "Login Activity", icon: MonitorSmartphone },
+    ],
   },
 ];
 
@@ -270,8 +272,7 @@ export function Sidebar() {
             onClick={async () => {
               if (!confirm(`Logout from ${APP_NAME}?`)) return;
               try {
-                stopRepos();
-                await signOut(auth);
+                await logout();
               } catch {
                 toast.error("Logout failed — check your connection");
               }

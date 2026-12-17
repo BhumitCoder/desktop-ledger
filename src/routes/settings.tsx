@@ -30,6 +30,7 @@ import { APP_NAME, APP_VERSION } from "@/lib/version";
 import { auth, isBrowser } from "@/lib/firebase";
 import { usePermissions } from "@/hooks/usePermissions";
 import { TeamSection } from "@/components/TeamSection";
+import { AccountSecuritySection } from "@/components/AccountSecuritySection";
 import { WhatsAppSection } from "@/components/WhatsAppSection";
 import type { Company } from "@/types";
 import {
@@ -48,6 +49,7 @@ import {
   MessageCircle,
   Landmark,
   AlertTriangle,
+  KeyRound,
 } from "lucide-react";
 
 export const Route = createFileRoute("/settings")({ component: SettingsPage });
@@ -183,6 +185,7 @@ function SettingsPage() {
   const companyRef = useRef<HTMLFormElement>(null);
   const categoriesRef = useRef<HTMLDivElement>(null);
   const teamRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
   const whatsappRef = useRef<HTMLDivElement>(null);
   const bankRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef<HTMLDivElement>(null);
@@ -193,6 +196,9 @@ function SettingsPage() {
     { key: "categories", label: "Expense Categories", icon: Receipt, ref: categoriesRef },
     ...(isOwner ? [{ key: "team", label: "Team", icon: Users2, ref: teamRef }] : []),
     ...(isOwner
+      ? [{ key: "account", label: "Account & Security", icon: KeyRound, ref: accountRef }]
+      : []),
+    ...(isOwner
       ? [{ key: "whatsapp", label: "WhatsApp", icon: MessageCircle, ref: whatsappRef }]
       : []),
     ...(isOwner ? [{ key: "banks", label: "Fix Calculations", icon: Landmark, ref: bankRef }] : []),
@@ -200,6 +206,16 @@ function SettingsPage() {
     { key: "shortcuts", label: "Keyboard Shortcuts", icon: Keyboard, ref: shortcutsRef },
   ];
   const [activeSection, setActiveSection] = useState("company");
+
+  // "Change password" on Login Activity lands here, at the form itself.
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash !== "#account") return;
+    const t = window.setTimeout(
+      () => accountRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      50,
+    );
+    return () => window.clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const els = sections
@@ -539,6 +555,23 @@ function SettingsPage() {
                 />
                 <div className="p-5">
                   <TeamSection />
+                </div>
+              </div>
+            )}
+
+            {isOwner && (
+              <div
+                ref={accountRef}
+                id="account"
+                className="bg-white border border-gray-100 rounded-lg shadow-sm overflow-hidden scroll-mt-6"
+              >
+                <SectionHeader
+                  icon={<KeyRound className="h-4 w-4" />}
+                  title="Account & Security"
+                  description="Change your login password and email, and see every device signed in"
+                />
+                <div className="p-5">
+                  <AccountSecuritySection />
                 </div>
               </div>
             )}

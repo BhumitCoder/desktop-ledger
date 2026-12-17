@@ -500,6 +500,7 @@ async function runAll(): Promise<Results> {
       "/gst",
       "/reports",
       "/settings",
+      "/logins",
       "/sale-return",
       "/purchase-return",
     ];
@@ -1423,6 +1424,113 @@ async function runAll(): Promise<Results> {
   has(ownerSettings, "Check Calculations", "settings (owner): the recalculation action");
   has(ownerSettings, "Check Calculations", "settings (owner): the recalculation action");
   has(ownerSettings, "Team", "settings (owner): team section");
+  has(ownerSettings, "Account & Security", "settings (owner): account & security section");
+  has(ownerSettings, "Change password", "settings (owner): the change-password form");
+  has(ownerSettings, "Send confirmation link", "settings (owner): the change-email form");
+  assert(
+    !staffSettings.includes("Account & Security"),
+    "settings (staff): the owner's account section must be hidden",
+  );
+
+  /* ── Login Activity: every device signed in, and who it is ──────────── */
+  {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    const base = {
+      userAgent: "",
+      isOwner: false,
+      installedApp: false,
+      signedInAt: ago(3 * 86_400_000),
+    };
+    globalThis.__TEST_LOGIN_SESSIONS__ = [
+      {
+        ...base,
+        id: "LS-owner-desk-000001",
+        uid: "OWNER",
+        email: "owner@shop.in",
+        name: "Kintesh",
+        isOwner: true,
+        browser: "Chrome",
+        os: "Windows",
+        kind: "Computer",
+        ip: "49.36.10.20",
+        place: "Surat, GJ, IN",
+        lastSeenAt: ago(60_000),
+        active: true,
+      },
+      {
+        ...base,
+        id: "LS-staff-phone-00001",
+        uid: "STAFF",
+        email: "counter@shop.in",
+        name: "Counter",
+        browser: "Safari",
+        os: "iPhone",
+        kind: "Phone",
+        installedApp: true,
+        ip: "106.200.1.2",
+        place: "Ahmedabad, GJ, IN",
+        lastSeenAt: ago(2 * 3_600_000),
+        active: true,
+      },
+      {
+        ...base,
+        id: "LS-gone-0000000001",
+        uid: "OWNER",
+        email: "owner@shop.in",
+        name: "Kintesh",
+        isOwner: true,
+        browser: "Firefox",
+        os: "Linux",
+        kind: "Computer",
+        ip: "203.0.113.9",
+        place: "",
+        lastSeenAt: ago(86_400_000),
+        signedOutAt: ago(86_000_000),
+        endedBy: "owner",
+        active: false,
+      },
+    ];
+    const la = await renderRoute("/logins");
+    has(la, "2 devices signed in", "login activity: counts only devices still signed in");
+    has(la, "1 active now", "login activity: and how many are in use right now");
+    has(la, "Chrome on Windows", "login activity: the desk computer by browser and system");
+    has(la, "Installed app on iPhone", "login activity: the home-screen app on a phone");
+    has(la, "Surat, GJ, IN", "login activity: where it is");
+    has(la, "IP 49.36.10.20", "login activity: from which IP");
+    has(la, "Counter · counter@shop.in", "login activity: whose login it is");
+    has(la, "Last active 2 hr ago", "login activity: when it was last used");
+    assert(
+      !la.includes("Firefox on Linux"),
+      "login activity: a signed-out device is not listed as signed in",
+    );
+    const rows = () => document.querySelectorAll('[data-testid="login-row"]').length;
+    assert(rows() === 2, `login activity: two signed-in rows (got ${rows()})`);
+    const signOutButtons = Array.from(host!.querySelectorAll("button")).filter(
+      (b) => b.textContent?.trim() === "Sign out",
+    );
+    assert(
+      signOutButtons.length === 2,
+      `login activity: each signed-in device can be signed out (got ${signOutButtons.length})`,
+    );
+    has(la, "Change password", "login activity: the way to change the password is right there");
+
+    const historyTab = Array.from(host!.querySelectorAll('[role="tab"]')).find((b) =>
+      b.textContent?.startsWith("All history"),
+    ) as HTMLElement | undefined;
+    assert(!!historyTab, "login activity: an All history tab");
+    await act(async () => {
+      historyTab!.click();
+    });
+    const all = await readMounted();
+    assert(rows() === 3, `login activity: history lists every device (got ${rows()})`);
+    has(all, "Firefox on Linux", "login activity: the signed-out device is in the history");
+    has(all, "signed out by owner", "login activity: and says how it ended");
+    has(all, "Place unknown", "login activity: a missing place says so instead of a blank");
+
+    globalThis.__TEST_LOGIN_SESSIONS__ = [];
+    const none = await renderRoute("/logins");
+    has(none, "No devices are recorded yet", "login activity: an empty list explains itself");
+  }
 
   /* ── Every remaining screen must render real content, not blow up ───── */
   const pages: [string, string][] = [

@@ -36,6 +36,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAppEscape } from "@/hooks/useGoBack";
 import type { ModuleKey } from "@/types";
 import { LoginPage } from "./login";
+import { trackLoginSession } from "@/lib/session";
 
 /** Same modules as the Sidebar's own groupings — one central place decides
  * whether the current route is even reachable, instead of every one of the
@@ -320,6 +321,14 @@ function AuthGate() {
     };
   }, [user, dataReady]);
 
+  // Login Activity: this device checks in while it is signed in, and signs
+  // itself out the moment the owner signs it out from another device.
+  useEffect(() => {
+    if (!user) return;
+    return trackLoginSession(user);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.uid]);
+
   useEffect(() => {
     if (user === undefined) return;
     if (!user && pathname !== "/login") navigate({ to: "/login" });
@@ -374,7 +383,9 @@ function AuthGate() {
   // Settings is never a configurable permission, owner-only always, so a
   // staff member editing their own permissions can never grant themselves
   // broader access through it.
-  const isSettingsPath = pathname === "/settings" || pathname.startsWith("/settings/");
+  // Login Activity shows every login of the business, so it is owner-only too.
+  const isSettingsPath =
+    pathname === "/settings" || pathname.startsWith("/settings/") || pathname === "/logins";
   const module = moduleForPath(pathname);
   const editModule = editModuleForPath(pathname);
   const blocked =

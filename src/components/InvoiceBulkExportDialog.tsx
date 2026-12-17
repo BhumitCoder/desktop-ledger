@@ -38,7 +38,6 @@ const FORMATS: { key: PrintFormat; label: string; hint: string }[] = [
   { key: "thermal58", label: "Thermal 58mm", hint: "Narrow counter roll" },
 ];
 
-
 export function InvoiceBulkExportDialog({
   open,
   onOpenChange,

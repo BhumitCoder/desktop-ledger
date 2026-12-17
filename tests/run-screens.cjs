@@ -38,6 +38,12 @@ const stubs = {
     build.onResolve({ filter: /^@\/lib\/firebaseAdmin$/ }, () => ({
       path: path.resolve(__dirname, "stubs/firebaseAdmin.ts"),
     }));
+    build.onResolve({ filter: /^@\/lib\/loginSessionsFeed$/ }, () => ({
+      path: path.resolve(__dirname, "stubs/loginSessionsFeed.ts"),
+    }));
+    build.onResolve({ filter: /^@tanstack\/react-start\/server$/ }, () => ({
+      path: path.resolve(__dirname, "stubs/reactStartServer.ts"),
+    }));
     build.onResolve({ filter: /^@\/hooks\/usePermissions$/ }, () => ({
       path: path.resolve(__dirname, "stubs/usePermissions.ts"),
     }));

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { signInWithEmailAndPassword, sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { beginFreshSession } from "@/lib/session";
 import { APP_NAME, APP_VERSION } from "@/lib/version";
 import { toast } from "sonner";
 import {
@@ -61,6 +62,7 @@ export function LoginPage() {
     }
     setLoading(true);
     try {
+      beginFreshSession();
       await signInWithEmailAndPassword(auth, email.trim(), password);
       // Redirect is handled by the auth gate in __root
     } catch (err: unknown) {

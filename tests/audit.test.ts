@@ -86,6 +86,17 @@ import {
 import { transferLegsFor } from "@/lib/transferLegs";
 import { popupRect } from "@/lib/popupRect";
 import {
+  describeDevice,
+  deviceLabel,
+  placeFrom,
+  sessionStatus,
+  timeAgo,
+  sortSessions,
+  SESSION_ID_RE,
+  type LoginSession,
+} from "@/lib/loginActivity";
+import { passwordProblem, accountErrorMessage, MIN_PASSWORD } from "@/lib/accountSecurity";
+import {
   deriveLinkState,
   linkSeverity,
   needsScan,
@@ -4731,6 +4742,251 @@ console.log(`\n═════════════════════�
     ),
     "AP8: Party-wise item rate is on unless the shop turns it off",
   );
+}
+
+/* ═══════ TEST LA: login activity and the owner's own login ═══════
+   The client worried that someone else was opening the owner's login. The
+   owner now sees every device signed in, can sign any of them out, and can
+   change the password and email. What a device is called has to be right —
+   "Chrome on Windows" when it is an iPhone sends the owner chasing the wrong
+   person — and the server must never let one login touch another's record. */
+console.log(`\n══════ TEST LA: login activity ══════`);
+{
+  const UA = {
+    winChrome:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    winEdge:
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
+    iphoneSafari:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+    iphoneChrome:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+    iphoneHomeScreen:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
+    androidPhone:
+      "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+    androidTab:
+      "Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    samsung:
+      "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36",
+    macSafari:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+    firefox: "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
+  };
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+  assert(
+    same(describeDevice(UA.winChrome), { browser: "Chrome", os: "Windows", kind: "Computer" }),
+    "LA1: Chrome on a Windows computer",
+  );
+  assert(
+    describeDevice(UA.winEdge).browser === "Edge",
+    "LA2: Edge is Edge, not the Chrome it imitates",
+  );
+  assert(
+    same(describeDevice(UA.iphoneSafari), { browser: "Safari", os: "iPhone", kind: "Phone" }),
+    "LA3: Safari on an iPhone is a phone",
+  );
+  assert(
+    describeDevice(UA.iphoneChrome).browser === "Chrome",
+    "LA4: Chrome on an iPhone is Chrome",
+  );
+  assert(
+    describeDevice(UA.iphoneHomeScreen).os === "iPhone" &&
+      describeDevice(UA.iphoneHomeScreen).kind === "Phone",
+    "LA5: the home-screen app on an iPhone is still an iPhone",
+  );
+  assert(describeDevice(UA.androidPhone).kind === "Phone", "LA6: an Android phone is a phone");
+  assert(
+    describeDevice(UA.androidTab).kind === "Tablet",
+    "LA7: an Android without 'Mobile' is a tablet",
+  );
+  assert(
+    describeDevice(UA.samsung).browser === "Samsung Internet",
+    "LA8: Samsung's browser by its own name",
+  );
+  assert(
+    same(describeDevice(UA.macSafari), { browser: "Safari", os: "Mac", kind: "Computer" }),
+    "LA9: a Mac is a computer",
+  );
+  assert(
+    same(describeDevice(UA.macSafari, { touch: true }), {
+      browser: "Safari",
+      os: "iPad",
+      kind: "Tablet",
+    }),
+    "LA10: an iPad that calls itself a Mac is told apart by its touch screen",
+  );
+  assert(describeDevice(UA.firefox).browser === "Firefox", "LA11: Firefox");
+  assert(
+    describeDevice("").os === "Unknown system",
+    "LA12: an empty agent is unknown, not a crash",
+  );
+  assert(
+    deviceLabel({ browser: "Safari", os: "iPhone", installedApp: true }) ===
+      "Installed app on iPhone" &&
+      deviceLabel({ browser: "Chrome", os: "Windows", installedApp: false }) ===
+        "Chrome on Windows",
+    "LA13: the label says app or browser, then the system",
+  );
+  assert(
+    placeFrom("S%C3%A3o%20Paulo", "SP", "BR") === "São Paulo, SP, BR",
+    "LA14: the city arrives URL-encoded and is shown decoded",
+  );
+  assert(placeFrom("", "GJ", "IN") === "GJ, IN", "LA15: a missing city leaves no dangling comma");
+  assert(
+    placeFrom("%E0%A4", "", "") === "%E0%A4",
+    "LA16: a broken encoding is shown as-is, not thrown",
+  );
+
+  const NOW = Date.parse("2026-12-17T10:00:00Z");
+  const at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+  const sess = (over: Partial<LoginSession>): LoginSession => ({
+    id: "s",
+    uid: "u",
+    email: "a@b.c",
+    name: "A",
+    isOwner: false,
+    browser: "Chrome",
+    os: "Windows",
+    kind: "Computer",
+    installedApp: false,
+    userAgent: "",
+    ip: "",
+    place: "",
+    signedInAt: at(86_400_000),
+    lastSeenAt: at(60_000),
+    active: true,
+    ...over,
+  });
+  assert(
+    sessionStatus(sess({}), NOW) === "active-now",
+    "LA17: checked in a minute ago = active now",
+  );
+  assert(
+    sessionStatus(sess({ lastSeenAt: at(3_600_000) }), NOW) === "signed-in",
+    "LA18: an hour quiet = still signed in, not active now",
+  );
+  assert(
+    sessionStatus(sess({ active: false, lastSeenAt: at(1000) }), NOW) === "signed-out",
+    "LA19: a signed-out device is signed out however recently it was seen",
+  );
+  assert(
+    timeAgo(at(30_000), NOW) === "just now" &&
+      timeAgo(at(5 * 60_000), NOW) === "5 min ago" &&
+      timeAgo(at(3 * 3_600_000), NOW) === "3 hr ago" &&
+      timeAgo(at(86_400_000), NOW) === "1 day ago" &&
+      timeAgo(at(3 * 86_400_000), NOW) === "3 days ago" &&
+      timeAgo(undefined, NOW) === "—",
+    "LA20: last-active wording",
+  );
+  const order = sortSessions([
+    sess({ id: "old-out", active: false, lastSeenAt: at(1000) }),
+    sess({ id: "quiet", lastSeenAt: at(7_200_000) }),
+    sess({ id: "busy", lastSeenAt: at(10_000) }),
+  ]).map((x) => x.id);
+  assert(
+    order.join() === "busy,quiet,old-out",
+    "LA21: signed-in devices first, newest first: " + order.join(),
+  );
+  assert(
+    SESSION_ID_RE.test("Ab3_-Ab3_-Ab3_-Ab3_-Ab3_") &&
+      !SESSION_ID_RE.test("../teamUsers/x") &&
+      !SESSION_ID_RE.test("short"),
+    "LA22: a session id can never name a path or be guessed short",
+  );
+
+  assert(
+    passwordProblem("", "abcdefgh", "abcdefgh") !== "",
+    "LA23: no password change without the current password",
+  );
+  assert(
+    passwordProblem("old-pass", "a".repeat(MIN_PASSWORD - 1), "a".repeat(MIN_PASSWORD - 1)) !== "",
+    `LA24: a new password under ${MIN_PASSWORD} characters is refused`,
+  );
+  assert(
+    passwordProblem("same-pass", "same-pass", "same-pass") !== "",
+    "LA25: the new password must differ",
+  );
+  assert(
+    passwordProblem("old-pass", "new-pass-1", "new-pass-2") !== "",
+    "LA26: the two new passwords must match",
+  );
+  assert(
+    passwordProblem("old-pass", "new-pass-1", "new-pass-1") === "",
+    "LA27: a good change passes",
+  );
+  assert(
+    accountErrorMessage("auth/invalid-credential") === "Current password is wrong.",
+    "LA28: a wrong current password is said plainly",
+  );
+
+  const read = (f: string) => readFileSync(process.cwd() + "/" + f, "utf8");
+  const server = read("src/lib/loginSessionsServer.ts");
+  const touchAt = server.indexOf("export const touchLoginSessionServerFn");
+  const endAt = server.indexOf("export const endLoginSessionServerFn");
+  const touch = server.slice(touchAt, endAt);
+  assert(
+    /prev\.uid !== decoded\.uid\) throw/.test(touch),
+    "LA29: a device can never check in on another login's record",
+  );
+  const reviveGuard = touch.indexOf("if (prev && !prev.active) return { signedOut: true }");
+  assert(
+    reviveGuard > 0 && reviveGuard < touch.indexOf("ref.set("),
+    "LA30: a device signed out from elsewhere is told so, never quietly revived",
+  );
+  assert(
+    /getRequestHeader\("user-agent"\)/.test(touch) && /getRequestIP\(/.test(touch),
+    "LA31: device and IP come from the request, not from what the browser claims",
+  );
+  const signOut = server.slice(server.indexOf("export const signOutSessionsServerFn"));
+  const oneAt = signOut.indexOf("if (data.sessionId) {");
+  assert(
+    oneAt > 0 &&
+      signOut.indexOf("await requireOwner(", oneAt) > oneAt &&
+      signOut.indexOf("await requireOwner(", oneAt) - oneAt < 80,
+    "LA32: only the owner can sign out a particular device",
+  );
+  assert(
+    /where\("uid", "==", uid\)/.test(signOut),
+    "LA33: 'my other devices' reaches only the caller's own login",
+  );
+
+  const login = read("src/routes/login.tsx");
+  const fresh = login.indexOf("beginFreshSession();");
+  assert(
+    fresh > 0 && fresh < login.indexOf("await signInWithEmailAndPassword("),
+    "LA34: each sign-in is a new entry, started before the sign-in itself",
+  );
+  for (const f of ["src/components/layout/Sidebar.tsx", "src/components/layout/Topbar.tsx"]) {
+    const code = read(f);
+    assert(
+      code.includes("await logout();") && !code.includes("signOut(auth)"),
+      `LA35: ${f} logs out through logout(), which closes this device's entry`,
+    );
+  }
+  assert(
+    /pathname === "\/logins"/.test(read("src/routes/__root.tsx")),
+    "LA36: Login Activity is owner-only, like Settings",
+  );
+  const rules = read("firestore.rules");
+  const laAt = rules.indexOf("match /loginSessions/{sid} {");
+  const la = laAt < 0 ? "" : rules.slice(laAt, rules.indexOf("\n    }", laAt));
+  assert(
+    la.length > 0 && /allow write: if false;/.test(la),
+    "LA37: no app can write login activity — only the server",
+  );
+  assert(/allow list: if isOwner\(\);/.test(la), "LA38: only the owner can list it");
+  // No browser code writes the collection.
+  const clientFiles = [
+    "src/lib/session.ts",
+    "src/routes/logins.tsx",
+    "src/components/AccountSecuritySection.tsx",
+  ];
+  for (const f of clientFiles)
+    assert(
+      !/(setDoc|updateDoc|addDoc|deleteDoc|writeBatch)\(/.test(read(f)),
+      `LA39: ${f} never writes login activity directly`,
+    );
 }
 
 console.log(`  AUDIT RESULT: ${passed} assertions passed, ${failed} failed`);

@@ -18,6 +18,7 @@ import { Route as GstRouteImport } from './routes/gst'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as ItemsRouteImport } from './routes/items'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LoginsRouteImport } from './routes/logins'
 import { Route as PartiesRouteImport } from './routes/parties'
 import { Route as PayeesRouteImport } from './routes/payees'
 import { Route as PaymentsRouteImport } from './routes/payments'
@@ -85,6 +86,11 @@ const ItemsRoute = ItemsRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginsRoute = LoginsRouteImport.update({
+  id: '/logins',
+  path: '/logins',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartiesRoute = PartiesRouteImport.update({
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/inventory': typeof InventoryRoute
   '/items': typeof ItemsRoute
   '/login': typeof LoginRoute
+  '/logins': typeof LoginsRoute
   '/parties': typeof PartiesRoute
   '/payees': typeof PayeesRoute
   '/payments': typeof PaymentsRoute
@@ -247,6 +254,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof InventoryRoute
   '/items': typeof ItemsRoute
   '/login': typeof LoginRoute
+  '/logins': typeof LoginsRoute
   '/parties': typeof PartiesRoute
   '/payees': typeof PayeesRoute
   '/payments': typeof PaymentsRoute
@@ -282,6 +290,7 @@ export interface FileRoutesById {
   '/inventory': typeof InventoryRoute
   '/items': typeof ItemsRoute
   '/login': typeof LoginRoute
+  '/logins': typeof LoginsRoute
   '/parties': typeof PartiesRoute
   '/payees': typeof PayeesRoute
   '/payments': typeof PaymentsRoute
@@ -318,6 +327,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/items'
     | '/login'
+    | '/logins'
     | '/parties'
     | '/payees'
     | '/payments'
@@ -352,6 +362,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/items'
     | '/login'
+    | '/logins'
     | '/parties'
     | '/payees'
     | '/payments'
@@ -386,6 +397,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/items'
     | '/login'
+    | '/logins'
     | '/parties'
     | '/payees'
     | '/payments'
@@ -421,6 +433,7 @@ export interface RootRouteChildren {
   InventoryRoute: typeof InventoryRoute
   ItemsRoute: typeof ItemsRoute
   LoginRoute: typeof LoginRoute
+  LoginsRoute: typeof LoginsRoute
   PartiesRoute: typeof PartiesRoute
   PayeesRoute: typeof PayeesRoute
   PaymentsRoute: typeof PaymentsRoute
@@ -509,6 +522,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logins': {
+      id: '/logins'
+      path: '/logins'
+      fullPath: '/logins'
+      preLoaderRoute: typeof LoginsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/parties': {
@@ -685,6 +705,7 @@ const rootRouteChildren: RootRouteChildren = {
   InventoryRoute: InventoryRoute,
   ItemsRoute: ItemsRoute,
   LoginRoute: LoginRoute,
+  LoginsRoute: LoginsRoute,
   PartiesRoute: PartiesRoute,
   PayeesRoute: PayeesRoute,
   PaymentsRoute: PaymentsRoute,

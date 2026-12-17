@@ -191,6 +191,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // ---- Login Activity (Settings → Login Activity) ----
+    // Written ONLY by the server (Admin SDK, src/lib/loginSessionsServer.ts),
+    // which takes the device and IP from the request itself — so no one can
+    // fake, edit or erase a record from the app. A device may read its own
+    // record (that is how it learns it was signed out); the owner reads all.
+    match /loginSessions/{sid} {
+      allow get: if signedIn() && (resource.data.uid == request.auth.uid || isOwner());
+      allow list: if isOwner();
+      allow write: if false;
+    }
+
     // Everything else defaults to denied (Firestore's own default when no
     // match applies) — nothing else in this app writes outside the
     // collections enumerated above.

@@ -2,9 +2,9 @@ import { Search, Plus, Menu, LogOut } from "lucide-react";
 import { APP_NAME } from "@/lib/version";
 import { useWorkspace } from "@/store/workspace";
 import { useNavigate } from "@tanstack/react-router";
-import { CompanyRepo, stopRepos } from "@/repositories";
+import { CompanyRepo } from "@/repositories";
 import { useRepoMemo } from "@/hooks/useRepoData";
-import { signOut } from "firebase/auth";
+import { logout } from "@/lib/session";
 import { auth, isBrowser } from "@/lib/firebase";
 import { toast } from "sonner";
 import { WhatsAppStatusButton } from "@/components/WhatsAppLink";
@@ -110,8 +110,7 @@ export function Topbar() {
           onClick={async () => {
             if (!confirm(`Logout from ${APP_NAME}?`)) return;
             try {
-              stopRepos();
-              await signOut(auth);
+              await logout();
             } catch {
               toast.error("Logout failed — check your connection");
             }
